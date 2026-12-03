@@ -1,4 +1,4 @@
-const CACHE = 'adaptadores-v6';
+const CACHE = 'adaptadores-v7';
 const ASSETS = ['./index.html', './manifest.json', './data.json'];
 
 self.addEventListener('install', e => {

@@ -68,6 +68,24 @@
   .empty p { font-size: 14px; }
   .new-badge { font-size: 9px; background: rgba(34,197,94,0.2); color: #86efac; border-radius: 4px; padding: 1px 5px; margin-left: 4px; vertical-align: middle; }
 
+  .row-X .card-icon { background: rgba(249,115,22,0.15); color: #fb923c; }
+  .row-X .badge { background: rgba(249,115,22,0.2); color: #fdba74; }
+  .mrow-X .mgmt-card-icon { background: rgba(249,115,22,0.15); color: #fb923c; }
+
+  .box-section { padding: 0 1.25rem 0.5rem; }
+  .box-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 8px; }
+  .box-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .box-item { display: flex; flex-direction: column; align-items: center; cursor: pointer; border-radius: 12px; padding: 6px; -webkit-tap-highlight-color: transparent; }
+  .box-item .box-svg { width: 100%; height: auto; display: block; }
+  .box-item.big { width: 200px; }
+  .box-item.mid { width: 124px; }
+  .box-item.small { width: 76px; padding: 3px; }
+  .box-count { font-size: 12px; color: var(--text2); margin-top: 4px; }
+  .box-item.small .box-count { font-size: 9px; }
+  .box-item.empty { opacity: 0.35; }
+  .box-item.lit .box-svg { filter: drop-shadow(0 0 12px rgba(250,204,21,0.85)); animation: boxblink 0.8s ease-in-out infinite alternate; }
+  @keyframes boxblink { from { opacity: 1; } to { opacity: 0.45; } }
+
   .map-section { padding: 0 1.25rem 0.5rem; }
   .map-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; }
   .map-table { border-collapse: collapse; }
@@ -196,13 +214,14 @@
     <button class="filter-btn" data-filter="C">Fila C</button>
     <button class="filter-btn" data-filter="T">Atrás (T)</button>
     <button class="filter-btn" data-filter="F">Frente (F)</button>
+    <button class="filter-btn" data-filter="X">Caixas</button>
   </div>
   <div class="stats">
     <div class="stat"><strong id="stat-total">0</strong>itens</div>
     <div class="stat"><strong id="stat-shown">0</strong>visíveis</div>
     <div class="stat"><strong id="stat-locs">0</strong>locais</div>
   </div>
-  <div class="map-section">
+  <div class="map-section" id="shelf-section">
     <div class="section-label" style="padding-top:0.5rem;padding-bottom:0.5rem;">Mapa da estante</div>
     <div class="map-wrap">
       <div id="map-table-container"></div>
@@ -213,6 +232,10 @@
         <div class="map-leg"><div class="map-leg-dot" style="background:#facc15;"></div>resultado</div>
       </div>
     </div>
+  </div>
+  <div class="box-section" id="box-section" style="display:none;">
+    <div class="section-label" id="box-title" style="padding-top:0.5rem;padding-bottom:0.5rem;">Caixa</div>
+    <div class="box-wrap"><div class="box-grid" id="box-container"></div></div>
   </div>
   <div class="results" id="results"></div>
 </div>
@@ -311,11 +334,56 @@ function getData() {
 
 // Utils
 function parseIndex(idx) {
+  if (/^CX-/i.test(idx)) {
+    return {row:'X', side:'', num:parseInt(idx.slice(3),10), box:true, sideLabel:'Caixa'};
+  }
   const row=idx[0], side=idx[1], num=parseInt(idx.slice(3));
-  return {row, side, num, sideLabel: side==='T'?'Atrás':'Frente'};
+  return {row, side, num, box:false, sideLabel: side==='T'?'Atrás':'Frente'};
 }
-function rowClass(r) { return r==='A'?'row-A':r==='B'?'row-B':'row-C'; }
-function mrowClass(r) { return r==='A'?'mrow-A':r==='B'?'mrow-B':'mrow-C'; }
+function rowClass(r) { return r==='A'?'row-A':r==='B'?'row-B':r==='X'?'row-X':'row-C'; }
+function mrowClass(r) { return r==='A'?'mrow-A':r==='B'?'mrow-B':r==='X'?'mrow-X':'mrow-C'; }
+function locText(p) { return p.box ? `Caixa ${p.num}` : `Fila ${p.row} · Posição ${p.num} · ${p.sideLabel}`; }
+function iconText(p) { return p.box ? `${p.num}` : `${p.row}${p.num}`; }
+function matches(d,q) {
+  const p=parseIndex(d.index);
+  const m=q.match(/^(?:cx|caixa)\s*-?\s*0*(\d+)$/);
+  if (m && p.box) return p.num===parseInt(m[1],10);
+  return d.nome.toLowerCase().includes(q) || d.index.toLowerCase().includes(q);
+}
+
+// Desenho da caixa (SVG)
+function boxSVG(num) {
+  return `<svg class="box-svg" viewBox="0 0 120 108" role="img" aria-label="Caixa ${num}">
+    <rect x="14" y="34" width="92" height="66" rx="4" fill="#c68a4a" stroke="#7a4d20" stroke-width="3"/>
+    <rect x="8" y="18" width="104" height="22" rx="4" fill="#dba55f" stroke="#7a4d20" stroke-width="3"/>
+    <rect x="52" y="18" width="16" height="22" fill="#f1dcae" stroke="#7a4d20" stroke-width="2"/>
+    <rect x="52" y="40" width="16" height="14" fill="#f1dcae" stroke="#7a4d20" stroke-width="2"/>
+    <rect x="28" y="56" width="64" height="38" rx="5" fill="#ffffff" stroke="#7a4d20" stroke-width="2.5"/>
+    <text x="60" y="86" text-anchor="middle" font-size="${String(num).length>1?'30':'34'}" font-weight="800" font-family="-apple-system,Segoe UI,sans-serif" fill="#3a2410">${num}</text>
+  </svg>`;
+}
+
+function renderBoxes(boxItems, q, f) {
+  const sec=document.getElementById('box-section'), cont=document.getElementById('box-container'), title=document.getElementById('box-title');
+  const counts={};
+  getData().forEach(d=>{ const p=parseIndex(d.index); if(p.box) counts[p.num]=(counts[p.num]||0)+1; });
+  let nums=[], lit=false;
+  if (q && boxItems.length) { nums=[...new Set(boxItems.map(d=>parseIndex(d.index).num))].sort((a,b)=>a-b); lit=true; }
+  else if (f==='X') { nums=Array.from({length:20},(_,i)=>i+1); }
+  else { sec.style.display='none'; cont.innerHTML=''; return; }
+  const n=nums.length;
+  const size = lit ? (n===1?'big':n<=6?'mid':'small') : 'small';
+  title.textContent = lit ? (n===1?'Caixa':'Caixas') : 'Caixas (1 a 20)';
+  cont.innerHTML = nums.map(num=>{
+    const c=counts[num]||0;
+    return `<div class="box-item ${size}${lit?' lit':''}${(!lit&&!c)?' empty':''}" data-num="${num}">${boxSVG(num)}<div class="box-count">${c} ${c===1?'item':'itens'}</div></div>`;
+  }).join('');
+  sec.style.display='block';
+  cont.querySelectorAll('.box-item').forEach(el=>el.addEventListener('click',()=>{
+    const key='CX-'+String(el.dataset.num).padStart(2,'0');
+    document.getElementById('search').value=key; currentQuery=key; render();
+  }));
+}
 function hl(text, q) {
   if (!q) return text;
   return text.replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi'), '<mark>$1</mark>');
@@ -343,13 +411,24 @@ function render() {
   const DATA=getData(), q=currentQuery.trim().toLowerCase(), f=currentFilter;
   const filtered=DATA.filter(d=>{
     const p=parseIndex(d.index);
-    const mf=f==='all'||(f==='A'&&p.row==='A')||(f==='B'&&p.row==='B')||(f==='C'&&p.row==='C')||(f==='T'&&p.side==='T')||(f==='F'&&p.side==='F');
-    return mf && (!q || d.nome.toLowerCase().includes(q) || d.index.toLowerCase().includes(q));
+    const mf=f==='all'||(f==='A'&&p.row==='A')||(f==='B'&&p.row==='B')||(f==='C'&&p.row==='C')||(f==='T'&&p.side==='T')||(f==='F'&&p.side==='F')||(f==='X'&&p.box);
+    return mf && (!q || matches(d,q));
   });
   const locs=new Set(filtered.map(d=>d.index)).size;
   document.getElementById('stat-total').textContent=DATA.length;
   document.getElementById('stat-shown').textContent=filtered.length;
   document.getElementById('stat-locs').textContent=locs;
+
+  // Estante ou caixas: se a pesquisa devolve caixas, a estante desaparece e surge o desenho da caixa
+  const boxItems=filtered.filter(d=>parseIndex(d.index).box);
+  const shelfItems=filtered.filter(d=>!parseIndex(d.index).box);
+  const showBoxes = f==='X' || (q && boxItems.length>0);
+  const showShelf = f!=='X' && (!showBoxes || shelfItems.length>0);
+  document.getElementById('shelf-section').style.display = showShelf ? 'block' : 'none';
+  renderBoxes(boxItems, q, f);
+  rebuildMap();
+  highlightMap(q ? [...new Set(shelfItems.map(d=>d.index))] : []);
+
   const container=document.getElementById('results');
   if (!filtered.length) { container.innerHTML=`<div class="empty"><div class="icon">🔍</div><p>Nenhum resultado encontrado</p></div>`; return; }
   const groups={};
@@ -363,14 +442,14 @@ function render() {
   let html='';
   sorted.forEach(loc=>{
     const p=parseIndex(loc), rc=rowClass(p.row);
-    if (!q) html+=`<div class="section-label">Fila ${p.row} · Posição ${p.num} · ${p.sideLabel}</div>`;
+    if (!q) html+=`<div class="section-label">${locText(p)}</div>`;
     groups[loc].forEach(item=>{
       const newB=item.added?'<span class="new-badge">novo</span>':'';
       html+=`<div class="card ${rc}" data-nome="${item.nome.replace(/"/g,'&quot;')}" data-index="${item.index}">
-        <div class="card-icon">${p.row}${p.num}</div>
+        <div class="card-icon">${iconText(p)}</div>
         <div class="card-info">
           <div class="card-name">${hl(item.nome,currentQuery)}${newB}</div>
-          <div class="card-sub">Fila ${p.row} · Posição ${p.num} · ${p.sideLabel}</div>
+          <div class="card-sub">${locText(p)}</div>
         </div>
         <div class="badge">${hl(item.index,currentQuery)}</div>
       </div>`;
@@ -380,13 +459,14 @@ function render() {
   container.querySelectorAll('.card').forEach(card=>{
     card.addEventListener('click',()=>{ const p=parseIndex(card.dataset.index); showDetail(card.dataset.nome,card.dataset.index,p); });
   });
-  rebuildMap();
 }
 
 function showDetail(nome,index,p) {
   document.getElementById('d-loc').textContent=index;
   document.getElementById('d-name').textContent=nome;
-  document.getElementById('d-details').innerHTML=`
+  document.getElementById('d-details').innerHTML = p.box ? `
+    <div class="detail-row"><span class="detail-label">Caixa</span><span class="detail-val">${p.num}</span></div>
+    <div class="detail-row"><span class="detail-label">Código completo</span><span class="detail-val">${index}</span></div>` : `
     <div class="detail-row"><span class="detail-label">Fila</span><span class="detail-val">${p.row}</span></div>
     <div class="detail-row"><span class="detail-label">Posição</span><span class="detail-val">${p.num}</span></div>
     <div class="detail-row"><span class="detail-label">Localização</span><span class="detail-val">${p.sideLabel}</span></div>
@@ -398,9 +478,6 @@ document.getElementById('overlay').addEventListener('click',e=>{ if(e.target===d
 
 document.getElementById('search').addEventListener('input',e=>{
   currentQuery=e.target.value; render();
-  const q=e.target.value.trim().toLowerCase();
-  const hits=q?[...new Set(getData().filter(d=>d.nome.toLowerCase().includes(q)||d.index.toLowerCase().includes(q)).map(d=>d.index))]:[];
-  highlightMap(hits);
 });
 document.querySelectorAll('.filter-btn').forEach(btn=>{
   btn.addEventListener('click',()=>{ document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); currentFilter=btn.dataset.filter; render(); });
@@ -449,7 +526,7 @@ function highlightMap(hits) {
 let mgmtQuery='';
 function renderMgmt() {
   const DATA=getData(), q=mgmtQuery.trim().toLowerCase();
-  const filtered=DATA.filter(d=>!q||d.nome.toLowerCase().includes(q)||d.index.toLowerCase().includes(q));
+  const filtered=DATA.filter(d=>!q||matches(d,q));
   document.getElementById('mgmt-count').textContent=`${DATA.length} itens no total`;
   const list=document.getElementById('mgmt-list');
   if (!filtered.length) { list.innerHTML=`<div class="empty"><div class="icon">📭</div><p>Nenhum item encontrado</p></div>`; return; }
@@ -463,10 +540,10 @@ function renderMgmt() {
   list.innerHTML=sorted.map(item=>{
     const p=parseIndex(item.index), rc=mrowClass(p.row);
     return `<div class="mgmt-card ${rc}">
-      <div class="mgmt-card-icon">${p.row}${p.num}</div>
+      <div class="mgmt-card-icon">${iconText(p)}</div>
       <div class="mgmt-card-info">
         <div class="mgmt-card-name">${hl(item.nome,mgmtQuery)}</div>
-        <div class="mgmt-card-loc">${item.index} · Fila ${p.row} · ${p.sideLabel}</div>
+        <div class="mgmt-card-loc">${item.index} · ${locText(p)}</div>
       </div>
     </div>`;
   }).join('');
